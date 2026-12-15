@@ -18,14 +18,7 @@ jobs:
       - name: Extract Study project
         run: |
           unzip -q EngineChess_Floating_Study.zip -d extracted
-          echo "Extracted files:"
-          find extracted -maxdepth 3 -type f | head -80
-          WRAPPER="$(find extracted -type f -name gradlew -print -quit)"
-          if [ -z "$WRAPPER" ]; then
-            echo "ERROR: gradlew not found in ZIP"
-            exit 1
-          fi
-          echo "PROJECT_DIR=$(dirname "$WRAPPER")" >> "$GITHUB_ENV"
+          test -f extracted/settings.gradle.kts || (echo "Gradle project settings.gradle.kts not found at ZIP root"; find extracted -maxdepth 4 -type f | head -100; exit 1)
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -33,14 +26,17 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
 
       - name: Build debug APK
-        run: |
-          cd "$PROJECT_DIR"
-          chmod +x ./gradlew
-          ./gradlew assembleDebug --stacktrace
+        working-directory: extracted
+        run: gradle assembleDebug --stacktrace
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
